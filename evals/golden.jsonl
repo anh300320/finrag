@@ -1,0 +1,2 @@
+{"id": "aapl-risk-2024", "question": "What supply chain risks does AAPL describe in its 2024 10-K?", "expected_tickers": ["AAPL"], "expected_sections": ["Item 1A"], "reference_answer": "Dependence on outsourcing partners located primarily in Asia; single-source components; ..."}
+{"id": "aapl-sales-2024", "question": "What were AAPL total net sales in fiscal 2024 per the 10-K?", "expected_tickers": ["AAPL"], "expected_sections": ["Item 7", "Item 8"], "reference_answer": "$391,035 million"}

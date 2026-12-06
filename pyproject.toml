@@ -1,0 +1,37 @@
+[project]
+name = "finrag"
+version = "0.1.0"
+description = "Financial Research Assistant - RAG monorepo"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.uv.sources]
+finrag-core = { workspace = true }
+ingestion = { workspace = true }
+rag-service = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "finrag-core",
+    "ingestion",
+    "rag-service",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # typer.Option defaults are idiomatic
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "services"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
