@@ -48,8 +48,11 @@ Raw data is saved under `DATASET_ROOT` (set in `.env`):
 
 ```
 DATASET_ROOT/<dataset>/<YYYY>/<MM>/<DD>/<file name>
-DATASET_ROOT/10K_REPORT/2026/11/23/10k_report.20261123.AAPL
+DATASET_ROOT/10K_REPORT/2026/11/23/10k_report.20261123.AAPL.0000320193-26-000123
 ```
+
+One file per filing: the last part is the SEC accession number, so two filings
+by one company on the same day don't overwrite each other.
 
 Each dataset has a `DatasetStorage` subclass (`finrag_core.storage.raw`) that
 implements `dataset`, `_resolve_path(file)` and `_load(fp, content)`. The base class
@@ -60,10 +63,18 @@ from datetime import date, datetime
 from finrag_core.storage.raw import SecReportFile, get_sec_report_storage
 
 storage = get_sec_report_storage("10-K")
-path = storage.save(SecReportFile(ts=datetime(2026, 11, 23), ticker="AAPL", content=html))
+path = storage.save(
+    SecReportFile(
+        ts=datetime(2026, 11, 23),
+        ticker="AAPL",
+        accession="0000320193-26-000123",
+        report_type="10-K",
+        content=html,
+    )
+)
 
 for f in storage.load_for_date(date(2026, 11, 23)):
-    f.ticker, f.ts, f.content()
+    f.ticker, f.accession, f.ts, f.content()
 ```
 
 ```bash

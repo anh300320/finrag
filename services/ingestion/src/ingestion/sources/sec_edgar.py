@@ -234,8 +234,8 @@ class SecEdgarSource(BaseSource):
         return RawDocument(metadata=meta, content=resp.content, content_type=ctype)
 
     def store(self, raw: RawDocument) -> tuple[str, str]:
-        """DATASET_ROOT/10K_REPORT/2026/11/23/10k_report.20261123.AAPL
-        (companies without a ticker use their CIK: ...20261123.CIK0001234567)."""
+        """DATASET_ROOT/10K_REPORT/2026/11/23/10k_report.20261123.AAPL.<accession>
+        (companies without a ticker use their CIK: ...20261123.CIK0001234567.<accession>)."""
         m = raw.metadata
         if m.filing_date is None:
             raise ValueError(f"{m.source_doc_id}: no filing date, can't place it in storage")
@@ -244,6 +244,7 @@ class SecEdgarSource(BaseSource):
             SecReportFile(
                 ts=datetime.combine(m.filing_date, time()),
                 ticker=m.ticker or f"CIK{m.cik}",
+                accession=m.source_doc_id,
                 report_type=m.form_type.value,
                 content=raw.content,
             )

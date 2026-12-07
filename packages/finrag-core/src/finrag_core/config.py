@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "finrag_chunks"
 
-    # Raw documents: DATASET_ROOT/<DATASET>/<YYYY>/<MM>/<dataset>.<YYYYMMDD>.<TICKER>.<DOC_ID>.<ext>
+    # Raw documents: DATASET_ROOT/<DATASET>/<YYYY>/<MM>/<DD>/<dataset>.<YYYYMMDD>.<TICKER>.<DOC_ID>
     dataset_root: str = "./data/datasets"
 
     # Embeddings

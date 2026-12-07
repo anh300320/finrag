@@ -29,7 +29,7 @@ class RawDataFile(ABC):
 
     @abstractmethod
     def filename(self) -> str:
-        raise NotImplemented
+        raise NotImplementedError
 
 
 class DatasetStorage(ABC):

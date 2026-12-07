@@ -110,7 +110,7 @@ def datasets(
         raise typer.BadParameter("--date is required when a report type is given")
     files = list(get_sec_report_storage(report_type).load_for_date(date.fromisoformat(on)))
     for f in files:
-        typer.echo(f"{f.ts:%Y-%m-%d}  {f.ticker:6}  {len(f.content()):>10,} bytes")
+        typer.echo(f"{f.ts:%Y-%m-%d}  {f.ticker:6}  {f.accession}  {len(f.content()):>10,} bytes")
     typer.echo(f"{len(files)} file(s)")
 
 

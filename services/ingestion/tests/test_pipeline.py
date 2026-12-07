@@ -92,7 +92,7 @@ def test_download_then_index(env, tmp_path):
 
     stats = download_source(src)
     assert stats.downloaded == 2
-    assert (tmp_path / "datasets/10K_REPORT/2026/11/23/10k_report.20261123.AAPL").is_file()
+    assert (tmp_path / "datasets/10K_REPORT/2026/11/23/10k_report.20261123.AAPL.acc-1").is_file()
     assert _statuses() == {"acc-1": "fetched", "acc-2": "fetched"}
     assert env.chunks == {}  # nothing indexed until step 2 runs
 
@@ -115,20 +115,26 @@ def test_download_skips_files_already_on_disk(env):
     assert src.fetched == ["acc-1", "acc-1"]
 
 
-def test_index_fails_when_raw_file_was_overwritten(env):
-    # Two 10-Ks for one ticker on one day share a raw file; the first record
-    # must not be indexed with the second filing's bytes.
+def test_two_filings_same_ticker_same_day_are_both_indexed(env):
     on = date(2026, 11, 23)
     download_source(FakeSec([_meta("AAPL", "acc-1", on), _meta("AAPL", "acc-2", on)]))
     stats = index_pending()
-    assert (stats.indexed, stats.failed) == (1, 1)
-    assert _statuses() == {"acc-1": "failed", "acc-2": "indexed"}
+    assert (stats.indexed, stats.failed) == (2, 0)
+    assert "acc-1" in env.chunks["acc-1"][0].text  # each record kept its own bytes
+    assert "acc-2" in env.chunks["acc-2"][0].text
+
+
+def test_index_fails_when_raw_file_changed(env, tmp_path):
+    download_source(FakeSec([_meta("AAPL", "acc-1", date(2026, 11, 23))]))
+    (tmp_path / "datasets/10K_REPORT/2026/11/23/10k_report.20261123.AAPL.acc-1").write_bytes(b"x")
+    stats = index_pending()
+    assert (stats.indexed, stats.failed) == (0, 1)
     assert "Re-download" in stats.errors[0]
 
 
 def test_retry_failed_and_reindex(env, tmp_path):
     download_source(FakeSec([_meta("AAPL", "acc-1", date(2026, 11, 23))]))
-    raw = tmp_path / "datasets/10K_REPORT/2026/11/23/10k_report.20261123.AAPL"
+    raw = tmp_path / "datasets/10K_REPORT/2026/11/23/10k_report.20261123.AAPL.acc-1"
     original = raw.read_bytes()
     raw.write_bytes(b"corrupted")
     assert index_pending().failed == 1

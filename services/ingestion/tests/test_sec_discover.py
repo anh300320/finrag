@@ -215,7 +215,9 @@ def test_company_without_ticker_stored_under_cik(src, tmp_path, monkeypatch):
             "0001234567-26-000005"
         ]
         _, path = src.store(RawDocument(metadata=meta, content=b"x"))
-        assert path == "10K_REPORT/2026/11/23/10k_report.20261123.CIK0001234567"
+        assert path == (
+            "10K_REPORT/2026/11/23/10k_report.20261123.CIK0001234567.0001234567-26-000005"
+        )
     finally:
         get_settings.cache_clear()
         get_sec_report_storage.cache_clear()
