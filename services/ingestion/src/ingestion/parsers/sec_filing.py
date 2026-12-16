@@ -268,13 +268,20 @@ def _is_subheading(b: RawBlock) -> bool:
 
 
 def _to_blocks(raw: list[RawBlock]) -> list[Block]:
-    out, sub = [], None
+    """Consecutive paragraphs under the same subheading become one text block
+    (paragraphs separated by a blank line); tables stay separate blocks."""
+    out: list[Block] = []
+    sub = None
     for b in raw:
         if _is_subheading(b):
             sub = b.text
             continue
-        kind = BlockKind.TABLE if b.kind == "table" else BlockKind.TEXT
-        out.append(Block(kind=kind, text=b.text, subheading=sub))
+        if b.kind == "table":
+            out.append(Block(kind=BlockKind.TABLE, text=b.text, subheading=sub))
+        elif out and out[-1].kind == BlockKind.TEXT and out[-1].subheading == sub:
+            out[-1].text += "\n\n" + b.text
+        else:
+            out.append(Block(kind=BlockKind.TEXT, text=b.text, subheading=sub))
     return out
 
 

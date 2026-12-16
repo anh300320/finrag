@@ -15,7 +15,8 @@ from finrag_core.schemas import (
 from ingestion.chunking import chunk_document
 from ingestion.chunking.section_chunker import WORDS_PER_CHUNK
 from ingestion.parsers import parse
-from ingestion.parsers.sec_filing import _ITEM_RE
+from ingestion.parsers.blocks import RawBlock
+from ingestion.parsers.sec_filing import _ITEM_RE, _to_blocks
 
 LONG = " ".join(["The Company designs, manufactures and markets smartphones."] * 12)
 
@@ -160,6 +161,32 @@ def test_subheadings(ten_k):
     table = next(b for b in s["10K.7"].blocks if b.kind == BlockKind.TABLE)
     assert table.subheading == "Net Sales"
     assert "| Net sales | 416,161 | 391,035 |" in table.text
+
+
+def test_paragraphs_under_one_subheading_form_one_block(ten_k):
+    _, s = ten_k
+    (risk,) = s["10K.1A"].blocks
+    first, second = risk.text.split("\n\n")
+    assert first.startswith("The Company depends") and second.startswith("Item 7 of this report")
+
+
+def test_tables_and_new_subheadings_start_new_blocks():
+    raw = [
+        RawBlock("text", "Intro one."),
+        RawBlock("text", "Intro two."),
+        RawBlock("text", "Liquidity", bold=True),
+        RawBlock("text", "Cash rose."),
+        RawBlock("table", "| a | 1 |"),
+        RawBlock("text", "Debt fell."),
+        RawBlock("text", "Rates rose."),
+    ]
+    out = [(b.kind.value, b.subheading, b.text) for b in _to_blocks(raw)]
+    assert out == [
+        ("text", None, "Intro one.\n\nIntro two."),
+        ("text", "Liquidity", "Cash rose."),
+        ("table", "Liquidity", "| a | 1 |"),
+        ("text", "Liquidity", "Debt fell.\n\nRates rose."),
+    ]
 
 
 def test_statuses(ten_k):

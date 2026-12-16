@@ -59,7 +59,8 @@ class BlockKind(StrEnum):
 
 
 class Block(BaseModel):
-    """One paragraph or table, in reading order."""
+    """A table, or the paragraphs under one subheading (separated by blank lines),
+    in reading order."""
 
     kind: BlockKind = BlockKind.TEXT
     text: str

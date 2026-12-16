@@ -4,7 +4,7 @@ from ingestion.parsers.pdf import parse_pdf
 from ingestion.parsers.sec_filing import parse_sec_html, parse_sec_text
 
 # Bump when a parser change alters its output, so stale parsed files can be found.
-PARSER_VERSION = "4"
+PARSER_VERSION = "5"
 
 
 def parse(raw: RawDocument) -> ParsedDocument:
