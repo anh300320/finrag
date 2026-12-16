@@ -1,23 +1,31 @@
 from finrag_core.schemas.documents import (
+    Block,
+    BlockKind,
     Chunk,
     Citation,
+    DocLayout,
     DocumentMetadata,
     FormType,
     ParsedDocument,
     RawDocument,
     RetrievedChunk,
     Section,
+    SectionStatus,
     SourceType,
 )
 
 __all__ = [
+    "Block",
+    "BlockKind",
     "Chunk",
     "Citation",
+    "DocLayout",
     "DocumentMetadata",
     "FormType",
     "ParsedDocument",
     "RawDocument",
     "RetrievedChunk",
     "Section",
+    "SectionStatus",
     "SourceType",
 ]

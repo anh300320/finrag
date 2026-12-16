@@ -80,9 +80,15 @@ class FakeResponse:
         return self._data
 
 
+class RecordingSource(SecEdgarSource):
+    """Remembers every URL it requested."""
+
+    requested: list[str]
+
+
 @pytest.fixture
 def src(monkeypatch):
-    s = SecEdgarSource("FinRAG test test@example.com")
+    s = RecordingSource("FinRAG test test@example.com")
     s.requested = []
 
     def fake_get(url):

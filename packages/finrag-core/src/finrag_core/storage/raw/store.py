@@ -32,7 +32,9 @@ class RawDataFile(ABC):
         raise NotImplementedError
 
 
-class DatasetStorage(ABC):
+class DatasetStorage[F: RawDataFile](ABC):
+    """Storage for one kind of file, F: `load_for_date` gives back F objects."""
+
     def __init__(self, root: str | Path):
         self._root = Path(root).expanduser().resolve()
 
@@ -50,15 +52,15 @@ class DatasetStorage(ABC):
         return self._root / self.dataset
 
     @abstractmethod
-    def _resolve_path(self, data_file: RawDataFile) -> Path:
+    def _resolve_path(self, data_file: F) -> Path:
         """Full path for this file. Usually `self._resolve_date_dir(...) / <name>`."""
         return self._resolve_date_dir(data_file.ts) / data_file.filename()
 
     @abstractmethod
-    def _load(self, fp: Path, content: bytes) -> RawDataFile:
-        """Rebuild a RawDataFile from its path and bytes."""
+    def _load(self, fp: Path, content: bytes) -> F:
+        """Rebuild a file from its path and bytes."""
 
-    def save(self, data_file: RawDataFile) -> Path:
+    def save(self, data_file: F) -> Path:
         """Write the file atomically and return where it was written."""
         path = self._resolve_path(data_file).resolve()
         if not path.is_relative_to(self.dataset_dir):
@@ -69,7 +71,7 @@ class DatasetStorage(ABC):
         os.replace(tmp, path)  # atomic: readers never see a half-written file
         return path
 
-    def load_for_date(self, trd_date: date) -> Iterator[RawDataFile]:
+    def load_for_date(self, trd_date: date) -> Iterator[F]:
         """Every file in this date's folder, in file-name order."""
         date_dir = self._resolve_date_dir(trd_date)
         if not date_dir.is_dir():

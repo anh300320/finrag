@@ -75,7 +75,9 @@ def test_unsafe_ticker_is_sanitized(storage):
 
 def test_rejects_path_outside_dataset(tmp_path):
     class Bad(DatasetStorage):
-        dataset = "X"
+        @property
+        def dataset(self) -> str:
+            return "X"
 
         def _resolve_path(self, data_file: RawDataFile) -> Path:
             return self.root / "outside"

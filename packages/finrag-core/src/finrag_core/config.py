@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,7 +31,7 @@ class Settings(BaseSettings):
 
     # LLM
     llm_model: str = "claude-opus-5-5"
-    llm_effort: str = "high"
+    llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     llm_max_tokens: int = 16000
     retrieval_top_k: int = 8
 

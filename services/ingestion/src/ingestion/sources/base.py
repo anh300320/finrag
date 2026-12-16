@@ -2,6 +2,7 @@ import threading
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 from finrag_core.schemas import DocumentMetadata, RawDocument
@@ -67,7 +68,8 @@ class BaseSource(ABC):
         return resp
 
     @abstractmethod
-    def discover(self, **kwargs) -> Iterator[DocumentMetadata]: ...
+    def discover(self, *args: Any, **kwargs: Any) -> Iterator[DocumentMetadata]:
+        """Metadata of the documents to fetch; each source defines its own filters."""
 
     @abstractmethod
     def fetch(self, meta: DocumentMetadata) -> RawDocument: ...

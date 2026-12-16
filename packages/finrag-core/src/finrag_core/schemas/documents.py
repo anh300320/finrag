@@ -53,15 +53,46 @@ class RawDocument(BaseModel):
         return hashlib.sha256(self.content).hexdigest()
 
 
-class Section(BaseModel):
-    name: str  # e.g. "Item 1A. Risk Factors"
+class BlockKind(StrEnum):
+    TEXT = "text"
+    TABLE = "table"  # text is markdown
+
+
+class Block(BaseModel):
+    """One paragraph or table, in reading order."""
+
+    kind: BlockKind = BlockKind.TEXT
     text: str
-    is_table: bool = False
+    subheading: str | None = None  # nearest heading above it inside its section
+
+
+class SectionStatus(StrEnum):
+    PRESENT = "present"
+    NOT_APPLICABLE = "not_applicable"  # "Not applicable", "None", "[Reserved]"
+    BY_REFERENCE = "by_reference"  # "incorporated by reference to our proxy statement"
+    POINTER = "pointer"  # "see the financial statements beginning on page F-1"
+    MISSING = "missing"  # the form requires this item but no heading was found
+
+
+class Section(BaseModel):
+    name: str  # label used in citations, e.g. "Item 1A. Risk Factors"
+    code: str | None = None  # "10K.1A", "10Q.P1.2", "10K.8.note", "cover"; None if no template
+    title: str | None = None  # the heading as written in the filing
+    status: SectionStatus = SectionStatus.PRESENT
+    blocks: list[Block] = []
+
+
+class DocLayout(StrEnum):
+    SEC_ITEMS = "sec_items"  # sections follow the form's Item template
+    UNSTRUCTURED = "unstructured"  # no usable structure: chunk by fixed word count
 
 
 class ParsedDocument(BaseModel):
-    metadata: DocumentMetadata
+    metadata: DocumentMetadata  # fiscal fields corrected from the filing's XBRL cover data
+    layout: DocLayout
     sections: list[Section]
+    warnings: list[str] = []
+    parser_version: str | None = None
 
 
 class Chunk(BaseModel):
@@ -70,6 +101,7 @@ class Chunk(BaseModel):
     section: str
     chunk_index: int
     is_table: bool = False
+    item_code: str | None = None  # Section.code, e.g. "10K.7"
     metadata: DocumentMetadata
 
     def payload(self) -> dict:
@@ -81,6 +113,7 @@ class Chunk(BaseModel):
             "section": self.section,
             "chunk_index": self.chunk_index,
             "is_table": self.is_table,
+            "item_code": self.item_code,
             **m,
         }
 
@@ -90,6 +123,7 @@ class RetrievedChunk(BaseModel):
     text: str
     score: float
     section: str | None = None
+    item_code: str | None = None
     ticker: str | None = None
     company_name: str | None = None
     form_type: str | None = None

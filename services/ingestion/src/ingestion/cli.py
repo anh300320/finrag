@@ -5,7 +5,7 @@ import typer
 from finrag_core.config import get_settings
 from finrag_core.db import init_db as _init_db
 
-from ingestion.pipeline import download_source, index_pending
+from ingestion.pipeline import download_source, index_pending, parse_downloaded
 from ingestion.sources import SecEdgarSource
 
 app = typer.Typer(help="FinRAG ingestion CLI", no_args_is_help=True)
@@ -72,6 +72,28 @@ def download(
         src.close()
     if then_index:
         index()
+
+
+@app.command()
+def parse(
+    ticker: str | None = typer.Option(None, "--ticker", "-t"),
+    form: str | None = typer.Option(None, "--form", "-f", help="e.g. 10-K"),
+    limit: int | None = typer.Option(None),
+    workers: int | None = typer.Option(None, help="Parallel processes (default: up to 8)"),
+) -> None:
+    """Parse downloaded filings and save them as JSON under <FORM>_PARSED; no indexing.
+
+    For checking the parser: open the JSON files, or compare runs after a change.
+    """
+    stats = parse_downloaded(ticker=ticker, form_type=form, limit=limit, workers=workers)
+    typer.echo(f"parsed {stats.parsed}, failed {stats.failed}")
+    typer.echo("layouts: " + ", ".join(f"{k} {v}" for k, v in stats.layouts.most_common()))
+    if stats.warnings:
+        typer.echo("warnings:")
+        for w, count in stats.warnings.most_common(15):
+            typer.echo(f"  {count:6}  {w}")
+    for e in stats.errors[:20]:
+        typer.echo(f"  error: {e}")
 
 
 @app.command()

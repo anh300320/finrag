@@ -1,4 +1,4 @@
-.PHONY: install infra infra-down init-db ingest-sample serve test lint fmt
+.PHONY: install infra infra-down init-db ingest-sample serve test lint typecheck check fmt
 
 install:
 	uv sync
@@ -23,6 +23,11 @@ test:
 
 lint:
 	uv run ruff check .
+
+typecheck:
+	uv run pyright
+
+check: lint typecheck test
 
 fmt:
 	uv run ruff format . && uv run ruff check --fix .

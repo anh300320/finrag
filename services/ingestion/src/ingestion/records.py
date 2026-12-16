@@ -25,6 +25,24 @@ def raw_path(rec: DocumentRecord) -> Path:
     return Path(get_settings().dataset_root).expanduser().resolve() / rec.storage_path
 
 
+class RawDataMismatchError(Exception):
+    """The raw file no longer holds the bytes this record downloaded."""
+
+
+def load_raw(rec: DocumentRecord) -> RawDocument:
+    """Rebuild the downloaded document from raw storage and the row's metadata."""
+    raw = RawDocument(
+        metadata=to_metadata(rec),
+        content=raw_path(rec).read_bytes(),
+        content_type=rec.content_type,
+    )
+    if raw.content_hash != rec.content_hash:
+        raise RawDataMismatchError(
+            f"{rec.storage_path} changed since {rec.source_doc_id} was downloaded. Re-download it."
+        )
+    return raw
+
+
 def is_downloaded(meta: DocumentMetadata) -> bool:
     """A row exists and its raw file is still on disk."""
     with get_session() as s:
@@ -75,14 +93,29 @@ def find_to_index(
         return list(s.scalars(q))
 
 
+def _get(s, rec_id: int) -> DocumentRecord:
+    rec = s.get(DocumentRecord, rec_id)
+    if rec is None:
+        raise LookupError(f"document record {rec_id} not found")
+    return rec
+
+
 def mark(
     rec_id: int, status: DocumentStatus, num_chunks: int = 0, error: str | None = None
 ) -> None:
     with get_session() as s:
-        rec = s.get(DocumentRecord, rec_id)
+        rec = _get(s, rec_id)
         rec.status = status
         rec.num_chunks = num_chunks
         rec.error = error[:1000] if error else None
+
+
+def update_fiscal(rec_id: int, meta: DocumentMetadata) -> None:
+    with get_session() as s:
+        rec = _get(s, rec_id)
+        rec.fiscal_year = meta.fiscal_year
+        rec.fiscal_period = meta.fiscal_period
+        rec.period_of_report = meta.period_of_report
 
 
 def to_metadata(rec: DocumentRecord) -> DocumentMetadata:

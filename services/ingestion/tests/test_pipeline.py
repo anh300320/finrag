@@ -7,9 +7,17 @@ import pytest
 from finrag_core.config import get_settings
 from finrag_core.db import DocumentRecord, get_session, init_db
 from finrag_core.db.session import get_engine
-from finrag_core.schemas import DocumentMetadata, FormType, RawDocument, SourceType
+from finrag_core.schemas import (
+    DocumentMetadata,
+    FormType,
+    ParsedDocument,
+    RawDocument,
+    SourceType,
+)
+from finrag_core.storage.parsed import get_parsed_report_storage
 from finrag_core.storage.raw import get_sec_report_storage
-from ingestion.pipeline import download_source, index_pending
+from ingestion.parsers import PARSER_VERSION
+from ingestion.pipeline import download_source, index_pending, parse_downloaded
 from ingestion.pipeline import index as index_module
 from ingestion.sources.sec_edgar import SecEdgarSource
 from sqlalchemy import select
@@ -37,12 +45,13 @@ class FakeSec(SecEdgarSource):
         self.docs = docs
         self.fetched: list[str] = []
 
-    def discover(self, **kwargs):
+    def discover(self, start_date=None, end_date=None, forms=None, tickers=None):
         yield from self.docs
 
     def fetch(self, meta):
         self.fetched.append(meta.source_doc_id)
-        return RawDocument(metadata=meta, content=HTML + meta.source_doc_id.encode())
+        marker = f"<p>{meta.source_doc_id}</p></body>".encode()
+        return RawDocument(metadata=meta, content=HTML.replace(b"</body>", marker))
 
 
 class FakeStore:
@@ -65,18 +74,21 @@ class FakeEmbedder:
         return [[0.0] for _ in texts]
 
 
+CACHED = (get_settings, get_engine, get_sec_report_storage, get_parsed_report_storage)
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setenv("DATASET_ROOT", str(tmp_path / "datasets"))
-    for cached in (get_settings, get_engine, get_sec_report_storage):
+    for cached in CACHED:
         cached.cache_clear()
     init_db()
     store = FakeStore()
     monkeypatch.setattr(index_module, "get_vector_store", lambda: store)
     monkeypatch.setattr(index_module, "get_embedder", lambda: FakeEmbedder())
     yield store
-    for cached in (get_settings, get_engine, get_sec_report_storage):
+    for cached in CACHED:
         cached.cache_clear()
 
 
@@ -143,3 +155,25 @@ def test_retry_failed_and_reindex(env, tmp_path):
     raw.write_bytes(original)
     assert index_pending(retry_failed=True).indexed == 1
     assert index_pending(reindex=True).indexed == 1
+
+
+PARSED = "datasets/10K_PARSED/2026/11/23/10k_parsed.20261123.AAPL.acc-1.json"
+
+
+def test_index_saves_parsed_json(env, tmp_path):
+    download_source(FakeSec([_meta("AAPL", "acc-1", date(2026, 11, 23))]))
+    index_pending()
+    doc = ParsedDocument.model_validate_json((tmp_path / PARSED).read_bytes())
+    assert doc.metadata.source_doc_id == "acc-1"
+    assert doc.parser_version == PARSER_VERSION
+    assert "Supply chain" in " ".join(b.text for b in doc.sections[0].blocks)
+
+
+def test_parse_only_saves_json_without_indexing(env, tmp_path):
+    download_source(FakeSec([_meta("AAPL", "acc-1", date(2026, 11, 23))]))
+    stats = parse_downloaded(workers=1)
+    assert (stats.parsed, stats.failed) == (1, 0)
+    assert stats.layouts == {"unstructured": 1}
+    assert (tmp_path / PARSED).is_file()
+    assert env.chunks == {}
+    assert _statuses() == {"acc-1": "fetched"}

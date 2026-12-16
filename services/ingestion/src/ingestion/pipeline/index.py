@@ -1,5 +1,7 @@
 """Step 2: raw storage -> parse -> chunk -> embed -> upsert -> record as "indexed".
 
+The parsed document is also saved as JSON (see pipeline.parse).
+
 Works only from what step 1 left in the DB and raw storage; no network calls
 to the source, so it can be re-run (e.g. after a parser change) without
 re-downloading anything.
@@ -10,19 +12,15 @@ from dataclasses import dataclass, field
 
 from finrag_core.db import DocumentRecord, DocumentStatus
 from finrag_core.embeddings import get_embedder
-from finrag_core.schemas import RawDocument
 from finrag_core.vectorstore import get_vector_store
 
 from ingestion import records
 from ingestion.chunking import chunk_document
 from ingestion.parsers import parse
+from ingestion.pipeline.parse import save_parsed
 
 log = logging.getLogger(__name__)
 EMBED_BATCH = 64
-
-
-class RawDataMismatchError(Exception):
-    """The raw file no longer holds the bytes this record downloaded."""
 
 
 @dataclass
@@ -34,23 +32,13 @@ class IndexStats:
     errors: list[str] = field(default_factory=list)
 
 
-def load_raw(rec: DocumentRecord) -> RawDocument:
-    raw = RawDocument(
-        metadata=records.to_metadata(rec),
-        content=records.raw_path(rec).read_bytes(),
-        content_type=rec.content_type,
-    )
-    if raw.content_hash != rec.content_hash:
-        raise RawDataMismatchError(
-            f"{rec.storage_path} changed since {rec.source_doc_id} was downloaded "
-            "(another filing for the same ticker and day overwrote it?). Re-download it."
-        )
-    return raw
-
-
 def index_record(rec: DocumentRecord) -> int:
-    raw = load_raw(rec)
-    chunks = chunk_document(parse(raw))
+    raw = records.load_raw(rec)
+    doc = parse(raw)
+    save_parsed(doc)
+    for warning in doc.warnings:
+        log.warning("%s: %s", rec.source_doc_id, warning)
+    chunks = chunk_document(doc)
     embedder = get_embedder()
     store = get_vector_store()
     store.ensure_collection()
@@ -58,6 +46,7 @@ def index_record(rec: DocumentRecord) -> int:
     for i in range(0, len(chunks), EMBED_BATCH):
         batch = chunks[i : i + EMBED_BATCH]
         store.upsert(batch, embedder.embed_documents([c.text for c in batch]))
+    records.update_fiscal(rec.id, doc.metadata)  # as the filing's XBRL cover data states them
     return len(chunks)
 
 

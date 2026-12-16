@@ -2,7 +2,7 @@
 name = "finrag"
 version = "0.1.0"
 description = "Financial Research Assistant - RAG monorepo"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = []
 
 [tool.uv.workspace]
@@ -21,15 +21,27 @@ dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "ruff>=0.6",
+    "pyright>=1.1.414",
 ]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008"]  # typer.Option defaults are idiomatic
+
+[tool.pyright]
+# Resolve imports from the uv workspace environment (third-party packages and the
+# workspace packages themselves), so editors and type checkers see what uv installed.
+include = ["packages", "services"]
+exclude = ["**/.venv", "**/__pycache__", "data"]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+extraPaths = ["packages/finrag-core/src", "services/ingestion/src", "services/rag-service/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "services"]

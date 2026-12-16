@@ -80,12 +80,8 @@ class QdrantVectorStore:
         out = []
         for p in result.points:
             payload = p.payload or {}
-            out.append(
-                RetrievedChunk(
-                    score=p.score,
-                    **{k: payload.get(k) for k in RetrievedChunk.model_fields if k != "score"},
-                )
-            )
+            fields = {k: payload.get(k) for k in RetrievedChunk.model_fields if k != "score"}
+            out.append(RetrievedChunk.model_validate({**fields, "score": p.score}))
         return out
 
 
