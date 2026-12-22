@@ -33,7 +33,8 @@ def format_sources(chunks: list[RetrievedChunk]) -> str:
             }.items()
             if v
         )
-        parts.append(f'<source id="{i}" {attrs}>\n{c.text}\n</source>')
+        body = f"[{c.context_header}]\n{c.text}" if c.context_header else c.text
+        parts.append(f'<source id="{i}" {attrs}>\n{body}\n</source>')
     return "<sources>\n" + "\n".join(parts) + "\n</sources>"
 
 

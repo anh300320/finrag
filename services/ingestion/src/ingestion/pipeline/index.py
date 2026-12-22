@@ -15,7 +15,7 @@ from finrag_core.embeddings import get_embedder
 from finrag_core.vectorstore import get_vector_store
 
 from ingestion import records
-from ingestion.chunking import chunk_document
+from ingestion.chunking import get_chunker
 from ingestion.parsers import parse
 from ingestion.pipeline.parse import save_parsed
 
@@ -38,14 +38,14 @@ def index_record(rec: DocumentRecord) -> int:
     save_parsed(doc)
     for warning in doc.warnings:
         log.warning("%s: %s", rec.source_doc_id, warning)
-    chunks = chunk_document(doc)
+    chunks = get_chunker().chunk(doc)
     embedder = get_embedder()
     store = get_vector_store()
     store.ensure_collection()
     store.delete_document(rec.source_doc_id)  # re-index replaces old chunks
     for i in range(0, len(chunks), EMBED_BATCH):
         batch = chunks[i : i + EMBED_BATCH]
-        store.upsert(batch, embedder.embed_documents([c.text for c in batch]))
+        store.upsert(batch, embedder.embed_documents([c.embed_text for c in batch]))
     records.update_fiscal(rec.id, doc.metadata)  # as the filing's XBRL cover data states them
     return len(chunks)
 

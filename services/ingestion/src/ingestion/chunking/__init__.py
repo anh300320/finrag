@@ -1,3 +1,3 @@
-from ingestion.chunking.section_chunker import chunk_document
+from ingestion.chunking.section_chunker import SectionChunker, get_chunker
 
-__all__ = ["chunk_document"]
+__all__ = ["SectionChunker", "get_chunker"]

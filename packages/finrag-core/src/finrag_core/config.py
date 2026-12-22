@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +25,19 @@ class Settings(BaseSettings):
     # Embeddings
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
+
+    # Chunking: no chunk's text (without its context header) is longer than
+    # chunk_max_chars; prose chunks repeat the last chunk_overlap_chars of the
+    # previous one. Keep chunks within the embedding model's input limit
+    # (bge-small: 512 tokens, roughly 2,000 characters of English).
+    chunk_max_chars: int = Field(default=2000, ge=200)
+    chunk_overlap_chars: int = Field(default=200, ge=0)
+
+    @model_validator(mode="after")
+    def _overlap_below_max(self) -> "Settings":
+        if self.chunk_overlap_chars >= self.chunk_max_chars // 2:
+            raise ValueError("chunk_overlap_chars must be less than half of chunk_max_chars")
+        return self
 
     # SEC EDGAR
     sec_user_agent: str = ""

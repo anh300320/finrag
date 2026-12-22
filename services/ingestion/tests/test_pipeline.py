@@ -113,7 +113,7 @@ def test_download_then_index(env, tmp_path):
     assert _statuses() == {"acc-1": "indexed", "acc-2": "indexed"}
     chunk = env.chunks["acc-1"][0]
     assert chunk.metadata.company_name == "AAPL Inc."  # metadata rebuilt from the DB
-    assert "Supply chain" in chunk.text
+    assert "Supply chain" in " ".join(c.text for c in env.chunks["acc-1"])
 
     assert index_pending().pending == 0  # nothing left to do
 
@@ -132,8 +132,10 @@ def test_two_filings_same_ticker_same_day_are_both_indexed(env):
     download_source(FakeSec([_meta("AAPL", "acc-1", on), _meta("AAPL", "acc-2", on)]))
     stats = index_pending()
     assert (stats.indexed, stats.failed) == (2, 0)
-    assert "acc-1" in env.chunks["acc-1"][0].text  # each record kept its own bytes
-    assert "acc-2" in env.chunks["acc-2"][0].text
+    assert "acc-1" in " ".join(
+        c.text for c in env.chunks["acc-1"]
+    )  # each record kept its own bytes
+    assert "acc-2" in " ".join(c.text for c in env.chunks["acc-2"])
 
 
 def test_index_fails_when_raw_file_changed(env, tmp_path):
