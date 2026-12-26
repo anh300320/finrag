@@ -17,7 +17,7 @@ from finrag_core.schemas import (
 from finrag_core.storage.parsed import get_parsed_report_storage
 from finrag_core.storage.raw import get_sec_report_storage
 from ingestion.parsers import PARSER_VERSION
-from ingestion.pipeline import download_source, index_pending, parse_downloaded
+from ingestion.pipeline import Indexer, download_source, parse_downloaded
 from ingestion.pipeline import index as index_module
 from ingestion.sources.sec_edgar import SecEdgarSource
 from sqlalchemy import select
@@ -85,11 +85,15 @@ def env(tmp_path, monkeypatch):
         cached.cache_clear()
     init_db()
     store = FakeStore()
-    monkeypatch.setattr(index_module, "get_vector_store", lambda: store)
-    monkeypatch.setattr(index_module, "get_embedder", lambda: FakeEmbedder())
+    monkeypatch.setattr(index_module, "QdrantVectorStore", lambda *args: store)
+    monkeypatch.setattr(index_module, "FastEmbedEmbedder", lambda *args: FakeEmbedder())
     yield store
     for cached in CACHED:
         cached.cache_clear()
+
+
+def index_pending(**kwargs):
+    return Indexer(get_settings()).index_pending(**kwargs)
 
 
 def _statuses() -> dict[str, str]:
