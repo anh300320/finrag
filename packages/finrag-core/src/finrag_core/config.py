@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     # Embeddings
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
+    # Most tokens in one embedding batch, padding included. Chunks are batched
+    # by length, so short ones go many to a batch and long ones few. 2048 was
+    # fastest on CPU; on a GPU, much larger budgets pay off.
+    embedding_batch_tokens: int = Field(default=2048, ge=1)
 
     # Chunking: no chunk's text (without its context header) is longer than
     # chunk_max_chars; prose chunks repeat the last chunk_overlap_chars of the

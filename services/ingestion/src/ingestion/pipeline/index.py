@@ -23,7 +23,7 @@ from ingestion.parsers import parse
 from ingestion.pipeline.parse import save_parsed
 
 log = logging.getLogger(__name__)
-EMBED_BATCH = 64
+UPSERT_BATCH = 64  # points per Qdrant request
 
 
 @dataclass
@@ -48,7 +48,8 @@ class Indexer:
     @cached_property
     def embedder(self) -> Embedder:
         """Loaded on first use: the model is slow to load and not needed when nothing is pending."""
-        return FastEmbedEmbedder(self._settings.embedding_model, self._settings.embedding_dim)
+        s = self._settings
+        return FastEmbedEmbedder(s.embedding_model, s.embedding_dim, s.embedding_batch_tokens)
 
     def index_record(self, rec: DocumentRecord) -> int:
         raw = records.load_raw(rec)
@@ -57,12 +58,13 @@ class Indexer:
         for warning in doc.warnings:
             log.warning("%s: %s", rec.source_doc_id, warning)
         chunks = self.chunker.chunk(doc)
-        embedder = self.embedder  # load before deleting: a failed load must not lose old chunks
+        # All at once, so the embedder can batch the whole document by length,
+        # and before deleting, so a failed embedding never loses the old chunks.
+        vectors = self.embedder.embed_documents([c.embed_text for c in chunks])
         self.store.ensure_collection()
         self.store.delete_document(rec.source_doc_id)  # re-index replaces old chunks
-        for i in range(0, len(chunks), EMBED_BATCH):
-            batch = chunks[i : i + EMBED_BATCH]
-            self.store.upsert(batch, embedder.embed_documents([c.embed_text for c in batch]))
+        for i in range(0, len(chunks), UPSERT_BATCH):
+            self.store.upsert(chunks[i : i + UPSERT_BATCH], vectors[i : i + UPSERT_BATCH])
         records.update_fiscal(rec.id, doc.metadata)  # as the filing's XBRL cover data states them
         return len(chunks)
 
