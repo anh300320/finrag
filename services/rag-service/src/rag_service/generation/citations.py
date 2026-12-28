@@ -17,7 +17,6 @@ def extract_citations(answer: str, chunks: list[RetrievedChunk]) -> list[Citatio
     out = []
     for idx in sorted(used):
         c = chunks[idx - 1]
-        body = c.text.split("\n", 1)[-1]  # drop the "[Company | 10-K | ...]" header
         out.append(
             Citation(
                 index=idx,
@@ -27,7 +26,7 @@ def extract_citations(answer: str, chunks: list[RetrievedChunk]) -> list[Citatio
                 fiscal_year=c.fiscal_year,
                 section=c.section,
                 url=c.url,
-                snippet=body[:SNIPPET_CHARS],
+                snippet=c.text[:SNIPPET_CHARS],
             )
         )
     return out

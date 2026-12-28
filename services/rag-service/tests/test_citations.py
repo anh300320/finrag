@@ -3,7 +3,9 @@ from rag_service.generation.citations import extract_citations
 
 
 def _c(i: int) -> RetrievedChunk:
-    return RetrievedChunk(chunk_id=f"c{i}", text=f"[hdr]\nbody {i}", score=1.0, ticker="AAPL")
+    return RetrievedChunk(
+        chunk_id=f"c{i}", text=f"body {i}", context_header="hdr", score=1.0, ticker="AAPL"
+    )
 
 
 def test_maps_markers_and_ignores_out_of_range():

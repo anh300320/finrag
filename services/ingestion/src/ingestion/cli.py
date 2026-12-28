@@ -5,7 +5,7 @@ import typer
 from finrag_core.config import get_settings
 from finrag_core.db import init_db as _init_db
 
-from ingestion.pipeline import download_source, index_pending, parse_downloaded
+from ingestion.pipeline import Indexer, download_source, parse_downloaded
 from ingestion.sources import SecEdgarSource
 
 app = typer.Typer(help="FinRAG ingestion CLI", no_args_is_help=True)
@@ -105,7 +105,7 @@ def index(
     limit: int | None = typer.Option(None),
 ) -> None:
     """Step 2: parse, chunk, embed and index downloaded documents from raw storage."""
-    stats = index_pending(
+    stats = Indexer(get_settings()).index_pending(
         ticker=ticker, form_type=form, retry_failed=retry_failed, reindex=reindex, limit=limit
     )
     typer.echo(f"index: {stats}")

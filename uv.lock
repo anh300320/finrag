@@ -318,6 +318,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "qdrant-client" },
     { name = "sqlalchemy" },
+    { name = "tokenizers" },
 ]
 
 [package.metadata]
@@ -329,6 +330,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.3" },
     { name = "qdrant-client", specifier = ">=1.12" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "tokenizers", specifier = ">=0.15" },
 ]
 
 [[package]]

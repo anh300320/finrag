@@ -98,7 +98,8 @@ class ParsedDocument(BaseModel):
 
 class Chunk(BaseModel):
     chunk_id: str
-    text: str
+    text: str  # the chunk's own text, without the context header
+    context_header: str = ""  # e.g. "Apple Inc. | 10-K | FY | 2024 | Item 7 › Liquidity"
     section: str
     chunk_index: int
     is_table: bool = False
@@ -111,6 +112,7 @@ class Chunk(BaseModel):
         return {
             "chunk_id": self.chunk_id,
             "text": self.text,
+            "context_header": self.context_header,
             "section": self.section,
             "chunk_index": self.chunk_index,
             "is_table": self.is_table,
@@ -118,11 +120,18 @@ class Chunk(BaseModel):
             **m,
         }
 
+    @property
+    def embed_text(self) -> str:
+        """What gets embedded: the context header, then the text, so the vector
+        knows whose filing and which section the text came from."""
+        return f"[{self.context_header}]\n{self.text}" if self.context_header else self.text
+
 
 class RetrievedChunk(BaseModel):
     chunk_id: str
     text: str
     score: float
+    context_header: str | None = None
     section: str | None = None
     item_code: str | None = None
     ticker: str | None = None

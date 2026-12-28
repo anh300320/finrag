@@ -12,8 +12,7 @@ from finrag_core.schemas import (
     SectionStatus,
     SourceType,
 )
-from ingestion.chunking import chunk_document
-from ingestion.chunking.section_chunker import WORDS_PER_CHUNK
+from ingestion.chunking import SectionChunker
 from ingestion.parsers import parse
 from ingestion.parsers.blocks import RawBlock
 from ingestion.parsers.sec_filing import _ITEM_RE, _to_blocks
@@ -292,9 +291,9 @@ def test_asset_backed_issuer_is_unstructured():
     doc = parse(_raw(html))
     assert doc.layout == DocLayout.UNSTRUCTURED
     assert [x.name for x in doc.sections] == ["Full Document"]
-    chunks = chunk_document(doc)
-    sizes = [len(c.text.split("\n", 1)[1].split()) for c in chunks]
-    assert sizes[0] == WORDS_PER_CHUNK and len(chunks) == 3  # 0-300, 250-550, 500-711
+    bodies = [c.text for c in SectionChunker(max_chars=1000, overlap=100).chunk(doc)]
+    assert len(bodies) > 1 and all(len(b) <= 1000 for b in bodies)
+    assert "w699" in bodies[-1]
 
 
 def test_plain_text_filing():
@@ -318,13 +317,16 @@ def test_plain_text_filing():
 
 def test_chunks(ten_k):
     doc, _ = ten_k
-    chunks = chunk_document(doc)
+    chunks = SectionChunker(max_chars=2000, overlap=200).chunk(doc)
     assert len({c.chunk_id for c in chunks}) == len(chunks)
     assert not any(c.item_code in ("10K.6", "10K.10") for c in chunks)  # no content of their own
     risk = next(c for c in chunks if c.item_code == "10K.1A")
-    assert risk.text.startswith(
-        "[Apple Inc. | 10-K | FY | 2025 | Item 1A. Risk Factors › Supply chain risk]\n"
+    assert (
+        risk.context_header
+        == "Apple Inc. | 10-K | FY | 2025 | Item 1A. Risk Factors › Supply chain risk"
     )
+    assert risk.text.startswith("The Company depends")
+    assert risk.embed_text == f"[{risk.context_header}]\n{risk.text}"
     assert risk.section == "Item 1A. Risk Factors"
     assert risk.metadata.fiscal_year == 2025
 

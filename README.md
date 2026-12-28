@@ -133,7 +133,20 @@ Regulation S-K). The parser (`ingestion/parsers/`) returns one section per Item:
 5. Fiscal year/period come from the filing's XBRL cover data (`dei:`).
 
 Asset-backed issuers (Regulation AB) and anything without enough Items are
-kept as one "Full Document" section, chunked into fixed word windows.
+kept as one "Full Document" section.
+
+### Chunking
+
+No chunk is longer than `CHUNK_MAX_CHARS` characters (default 2000, not counting
+the context header). Chunks stay inside one section and subheading.
+
+- Prose is packed by paragraph, falling back to sentences and then words for
+  paragraphs that are too long. Each chunk repeats the last
+  `CHUNK_OVERLAP_CHARS` (default 200) of the previous one.
+- Tables longer than the limit are split by rows, with the header row repeated
+  in each piece.
+
+Changing either setting changes the chunks, so re-index after changing them.
 
 Each parsed filing is saved as JSON next to the raw data, named like the raw file:
 
